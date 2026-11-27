@@ -1,0 +1,1094 @@
+{
+  "name": "2_Search_for_masters",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "508f3903-a927-4c59-b12a-819d17ab078a",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        2740,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://script.google.com/macros/s/***************************************************************/exec",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "service",
+              "value": "={{$('Execute Workflow Trigger').item.json.service}}"
+            },
+            {
+              "name": "budget",
+              "value": "={{$('Execute Workflow Trigger').item.json.budget}}"
+            },
+            {
+              "name": "secret",
+              "value": "=***************************"
+            },
+            {
+              "name": "clientCity",
+              "value": "={{$('Execute Workflow Trigger').item.json.clientCity}}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "6c98be5f-56b1-405c-bb0d-92e47e27d849",
+      "name": "Get masters",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3180,
+        -440
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst masters = items\n  .map(i => i.json)\n  .filter(m => m && m['Telegram ID']); // отсекаем пустые/битые записи\n\nreturn [{\n  json: {\n    masters: masters,\n    count: masters.length\n  }\n}];"
+      },
+      "id": "07c71493-f28c-4a59-a874-3599fc1d563d",
+      "name": "Aggregate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "5efac20f-d148-4826-b15b-53d4750df95b",
+              "leftValue": "={{$json.count}}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d39e383f-b588-4855-8551-f4ed6f7f908e",
+      "name": "If: masters found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3620,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "*************",
+        "text": "=`Заявка №{{$('Execute Workflow Trigger').item.json.rowId}}: нет доступных мастеров. Переведена в ручной режим.`",
+        "additionalFields": {}
+      },
+      "id": "8afd7395-32d8-4318-852d-3499c0917fdf",
+      "name": "Notify manager (no masters)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3860,
+        -360
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "*******************",
+          "name": "@*******************"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "secret",
+              "value": "***************************"
+            },
+            {
+              "name": "action",
+              "value": "update_status"
+            },
+            {
+              "name": "rowId",
+              "value": "={{$('Execute Workflow Trigger').item.json.rowId}}"
+            },
+            {
+              "name": "status",
+              "value": "Ручной режим"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a6f3e838-074d-4ac1-bc1e-c76d08b04b2b",
+      "name": "Write status: manual mode",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4080,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Требование: не больше 10 получателей за раз\nconst masters = ($input.first().json.masters || []).slice(0, 10);\n\n// Разворачиваем массив в отдельные items — по одному мастеру на item\nreturn masters.map(m => ({ json: m }));"
+      },
+      "id": "2dd1a0df-69d9-4673-a9a6-d83d010192ae",
+      "name": "Limit and split masters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3860,
+        -540
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json['Telegram ID'] }}",
+        "text": "=Новая заявка №{{ $('Execute Workflow Trigger').first().json.rowId }}\n   Город: {{ $('Execute Workflow Trigger').first().json.clientCity }}\n   Услуга: {{ $('Execute Workflow Trigger').first().json.service }}\n   Дата/время: {{ $('Execute Workflow Trigger').first().json.datetime }}\n   Бюджет: {{ $('Execute Workflow Trigger').first().json.budget }}\n\n   Возьмёте заявку?",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Подтвердить",
+                    "additionalFields": {
+                      "callback_data": "=can:{{ $('Execute Workflow Trigger').first().json.rowId }}:{{ $json['Telegram ID'] }}"
+                    }
+                  },
+                  {
+                    "text": "❌ Отказать",
+                    "additionalFields": {
+                      "callback_data": "=cannot:{{ $('Execute Workflow Trigger').first().json.rowId }}:{{ $json['Telegram ID'] }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "id": "c88f5ab1-7642-4918-aed0-6e81baa6ec34",
+      "name": "Send to master",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4080,
+        -540
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "*******************",
+          "name": "@*******************"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "82170201-7aab-4278-a716-71622dd0fc6b",
+      "name": "Wait for all sends",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4300,
+        -540
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    rowId:     $('Execute Workflow Trigger').first().json.rowId,\n    sentCount: $('Aggregate sent list').first().json.sentCount\n  }\n}];"
+      },
+      "id": "3942eb3c-d423-4f86-b454-69349dccae86",
+      "name": "Prepare resume call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4960,
+        -540
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "secret",
+              "value": "=***************************"
+            },
+            {
+              "name": "action",
+              "value": "=save_resume_url"
+            },
+            {
+              "name": "rowId",
+              "value": "={{ $json.rowId }}"
+            },
+            {
+              "name": "resumeUrl",
+              "value": "={{ $execution.resumeUrl }}"
+            },
+            {
+              "name": "Name",
+              "value": "Content-Type"
+            },
+            {
+              "name": "Value",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b5c937d4-bdf0-41b7-a7e5-aa040b40d92e",
+      "name": "Save resume URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5180,
+        -540
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "resumeAmount": 5,
+        "resumeUnit": "minutes",
+        "options": {}
+      },
+      "id": "215dfc2e-4959-40f1-b856-40d18007f73d",
+      "name": "Wait for confirmations",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5400,
+        -540
+      ],
+      "webhookId": "a0fd84a1-a8a4-4380-898c-193b535cf4f8"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1c193c78-9614-4deb-8814-64c4e6aec32d",
+              "leftValue": "={{ $json.body?.resumed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ddcf2406-8258-4ec7-98c8-6ef312b09a1b",
+      "name": "If: resumed by webhook",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5620,
+        -540
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***************************\",\n  \"action\": \"get_responded_masters\",\n  \"rowId\": {{ $('Prepare resume call').item.json.rowId }}\n}",
+        "options": {}
+      },
+      "id": "7a6d686b-e2e6-4662-8415-d2e75e862537",
+      "name": "Get responded masters",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6140,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const responded = new Set(($input.first().json.respondedIds || []).map(String));\nconst allSent = $('Limit and split masters').all().map(i => i.json);\nconst nonResponders = allSent.filter(m => !responded.has(String(m['Telegram ID'])));\nreturn nonResponders.map(m => ({ json: m }));"
+      },
+      "id": "2d5fde6c-52b4-49d4-8ee2-beaebc2c4ab8",
+      "name": "Compute non-responders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6360,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***************************\",\n  \"action\": \"log_response\",\n  \"rowId\": {{ $('Prepare resume call').item.json.rowId }},\n  \"telegramId\": {{ $json['Telegram ID'] }},\n  \"stage\": \"первичный опрос\",\n  \"response\": \"Нет ответа\",\n  \"responseTimeSec\": \"\"\n}",
+        "options": {}
+      },
+      "id": "0863c22c-f2a5-450a-ad2c-4be41685ffd7",
+      "name": "Log no response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6580,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***************************\",\n  \"action\": \"get_confirmed_masters\",\n  \"rowId\": {{ $('Prepare resume call').item.json.rowId }}\n}",
+        "options": {}
+      },
+      "id": "360e4026-ea29-4365-9f34-9efc8d311d3b",
+      "name": "Get confirmed masters",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6460,
+        -640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const confirmedIds = new Set(($input.first().json.confirmedIds || []).map(String));\nconst allSent = $('Limit and split masters').all().map(i => i.json);\nconst confirmedMasters = allSent.filter(m => confirmedIds.has(String(m['Telegram ID'])));\nreturn { json: { confirmedMasters: confirmedMasters, count: confirmedMasters.length } };"
+      },
+      "id": "e0575560-b97e-4fa3-ac52-b397768a5029",
+      "name": "Merge confirmed with master data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6680,
+        -640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "24b78f5e-bf8d-49b4-8cd6-2d13465f89d4",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bff3e8e5-2864-4f58-8f1f-d765193fa5ae",
+      "name": "If: confirmed count > 0",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        6900,
+        -640
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "*************",
+        "text": "=Заявка №{{ $('Prepare resume call').item.json.rowId }}:\n{{ $('Execute Workflow Trigger').first().json.clientCity }}, {{ $('Execute Workflow Trigger').first().json.clientName }}, {{ $('Execute Workflow Trigger').first().json.service }}\nНикто из мастеров не подтвердил. Переведена в ручной режим.",
+        "additionalFields": {}
+      },
+      "id": "606038d3-01ad-4ea4-86f2-538f292cf994",
+      "name": "Notify manager (no confirmations)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        7220,
+        -560
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "*******************",
+          "name": "@*******************"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "secret",
+              "value": "***************************"
+            },
+            {
+              "name": "action",
+              "value": "update_status"
+            },
+            {
+              "name": "rowId",
+              "value": "={{ $('Prepare resume call').item.json.rowId }}"
+            },
+            {
+              "name": "status",
+              "value": "Ручной режим"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cc5d6c1e-3991-43a0-a5bf-f71d20491599",
+      "name": "Write status: manual mode (no confirmations)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7440,
+        -560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const confirmedMasters = $input.first().json.confirmedMasters || [];\n\nfunction topFlag(m) {\n  const v = m['ТОП-флаг'];\n  if (v === true) return 1;\n  const s = (v === undefined || v === null) ? '' : v.toString().trim().toLowerCase();\n  return (s === 'true' || s === '1' || s === 'да' || s === 'yes') ? 1 : 0;\n}\n\nconst sorted = [...confirmedMasters].sort((a, b) => {\n  const topDiff = topFlag(b) - topFlag(a);\n  if (topDiff !== 0) return topDiff;\n  const ratingA = parseFloat(a['Рейтинг']) || 0;\n  const ratingB = parseFloat(b['Рейтинг']) || 0;\n  return ratingB - ratingA;\n});\n\nconst top5 = sorted.slice(0, 5);\n\nreturn [{ json: { top5Masters: top5, count: top5.length } }];"
+      },
+      "id": "50dbdff6-2810-4749-8347-c870c9ed4dac",
+      "name": "Select top 5 masters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7220,
+        -720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const top5 = $input.first().json.top5Masters || [];\nconst trigger = $('Execute Workflow Trigger').first().json;\n\nconst header = `Заявка №${trigger.rowId} \\n Клиент: ${trigger.clientName || '—'}\\n Контакт: ${trigger.clientContact || '—'}\\n Город: ${trigger.clientCity}`;\n\nconst lines = top5.map((m, idx) => {\n  const num = idx + 1;\n  const name = m['ФИО'] || '—';\n  const price = m['Цена'] ? m['Цена'] + '₽' : '—';\n  const rating = m['Рейтинг'] || '—';\n  const profile = m['Ссылка'] || '—';\n  const photo = m['Фото'] || '—';\n  const practiceUrl = m['practiceUrl'] || '—';\n  return `${num}. ${name} — ${price}, рейтинг ${rating}\\n   Профиль: ${profile}\\n   Фото: ${photo}\\n   Практика: ${practiceUrl}`;\n});\n\nconst clientText = '```\\n' + header + '\\n\\n' + lines.join('\\n\\n') + '\\n```';\n\nreturn [{\n  json: {\n    clientText: clientText,\n    top5Masters: top5,\n    count: top5.length\n  }\n}];"
+      },
+      "id": "a43a1d4c-3f70-4e2a-9b25-45453d5b604a",
+      "name": "Format client text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7440,
+        -720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst rowId = $('Prepare resume call').first().json.rowId;\n\nconst numberButtons = data.top5Masters.map((m, idx) => ({\n  text: String(idx + 1),\n  callback_data: `pick:${rowId}:${m['Telegram ID']}`\n}));\n\nconst noneButton = {\n  text: 'Никто не подошёл',\n  callback_data: `none:${rowId}`\n};\n\nreturn [{\n  json: {\n    rowId: rowId,\n    clientText: data.clientText,\n    inlineKeyboard: {\n      inline_keyboard: [\n        numberButtons,\n        [noneButton]\n      ]\n    }\n  }\n}];"
+      },
+      "id": "6c71f07a-15eb-41f5-84b2-704d7cb533b0",
+      "name": "Build keyboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7660,
+        -720
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot89*********:**************************************/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": *************,\n  \"text\": {{ JSON.stringify($json.clientText) }},\n  \"parse_mode\": \"Markdown\",\n  \"reply_markup\": {{ JSON.stringify($json.inlineKeyboard) }}\n}",
+        "options": {}
+      },
+      "id": "9d04831a-d64b-4e34-a06b-b7a83e81e9b7",
+      "name": "Send offers to manager",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7880,
+        -720
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***************************\",\n  \"action\": \"save_shortlist\",\n  \"rowId\": \"{{ $('Prepare resume call').first().json.rowId }}\",\n  \"shortlist\": {{ JSON.stringify($('Select top 5 masters').first().json.top5Masters) }}\n}",
+        "options": {}
+      },
+      "id": "e1d7bf27-cadf-4202-85d8-8994e2f8a318",
+      "name": "Save shortlist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        8300,
+        -720
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://script.google.com/macros/s/***************************************************************/exec",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "secret",
+              "value": "=***************************"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dafae274-0ba5-4a40-aa2a-867c680cf576",
+      "name": "Warmup: ping masters API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2960,
+        -440
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 3000,
+      "alwaysOutputData": true,
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***************************\",\n  \"action\": \"update_status\",\n  \"rowId\": \"{{ $('Build keyboard').item.json.rowId }}\",\n  \"status\": \"Выбор мастера\"\n}",
+        "options": {}
+      },
+      "id": "611dae1a-4b9c-403a-a135-219d5751f3a5",
+      "name": "Change status request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        8100,
+        -720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst sentList = items.map(i => ({\n  telegramId: String(i.json.result.chat.id),\n  messageId:  String(i.json.result.message_id)\n}));\nreturn [{ json: { sentList, sentCount: sentList.length } }];"
+      },
+      "id": "8903e5cf-222f-4c92-a806-258f43fcb953",
+      "name": "Aggregate sent list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4520,
+        -540
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***************************\",\n  \"action\": \"save_sent_list\",\n  \"rowId\": {{ $('Execute Workflow Trigger').first().json.rowId }},\n  \"sentList\": {{ JSON.stringify($('Aggregate sent list').first().json.sentList) }}\n}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "a51fb857-fc98-42d8-8bed-946b6da9ac4c",
+      "name": "Save sent list",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4740,
+        -540
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*******************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***************************\",\n  \"action\": \"get_sent_list\",\n  \"rowId\": {{ $('Prepare resume call').first().json.rowId }}\n}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "3264b6c2-592c-4afb-8a36-151c4761ab11",
+      "name": "Get sent list",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5920,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const sentList = $('Get sent list').first().json.sentList || [];\nconst items = $('Compute non-responders').all();\n\nreturn items.map(item => {\n  const tgId = String(item.json['Telegram ID']);\n  const entry = sentList.find(s => s.telegramId === tgId);\n  return {\n    json: {\n      chat_id:    tgId,\n      message_id: entry ? entry.messageId : ''\n    }\n  };\n});"
+      },
+      "id": "e12310de-9066-426c-b5b3-df366f0bc33b",
+      "name": "Prepare disable buttons",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6800,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "editMessageText",
+        "chatId": "={{ $json.chat_id }}",
+        "messageId": "={{ $json.message_id }}",
+        "text": "=Вы пропустили заявку №{{ $('Execute Workflow Trigger').first().json.rowId }}",
+        "additionalFields": {}
+      },
+      "id": "8592aa3f-b4c9-4f14-9b28-543476091f7c",
+      "name": "Disable no-response buttons",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        7020,
+        -400
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "*******************",
+          "name": "@*******************"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Warmup: ping masters API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get masters": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "If: masters found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: masters found": {
+      "main": [
+        [
+          {
+            "node": "Limit and split masters",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify manager (no masters)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify manager (no masters)": {
+      "main": [
+        [
+          {
+            "node": "Write status: manual mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit and split masters": {
+      "main": [
+        [
+          {
+            "node": "Send to master",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to master": {
+      "main": [
+        [
+          {
+            "node": "Wait for all sends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for all sends": {
+      "main": [
+        [
+          {
+            "node": "Aggregate sent list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare resume call": {
+      "main": [
+        [
+          {
+            "node": "Save resume URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save resume URL": {
+      "main": [
+        [
+          {
+            "node": "Wait for confirmations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for confirmations": {
+      "main": [
+        [
+          {
+            "node": "If: resumed by webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: resumed by webhook": {
+      "main": [
+        [
+          {
+            "node": "Get confirmed masters",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get confirmed masters",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get sent list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute non-responders": {
+      "main": [
+        [
+          {
+            "node": "Log no response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get confirmed masters": {
+      "main": [
+        [
+          {
+            "node": "Merge confirmed with master data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge confirmed with master data": {
+      "main": [
+        [
+          {
+            "node": "If: confirmed count > 0",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify manager (no confirmations)": {
+      "main": [
+        [
+          {
+            "node": "Write status: manual mode (no confirmations)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: confirmed count > 0": {
+      "main": [
+        [
+          {
+            "node": "Select top 5 masters",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify manager (no confirmations)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select top 5 masters": {
+      "main": [
+        [
+          {
+            "node": "Format client text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format client text": {
+      "main": [
+        [
+          {
+            "node": "Build keyboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build keyboard": {
+      "main": [
+        [
+          {
+            "node": "Send offers to manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send offers to manager": {
+      "main": [
+        [
+          {
+            "node": "Change status request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warmup: ping masters API": {
+      "main": [
+        [
+          {
+            "node": "Get masters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Change status request": {
+      "main": [
+        [
+          {
+            "node": "Save shortlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate sent list": {
+      "main": [
+        [
+          {
+            "node": "Save sent list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save sent list": {
+      "main": [
+        [
+          {
+            "node": "Prepare resume call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get sent list": {
+      "main": [
+        [
+          {
+            "node": "Get responded masters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get responded masters": {
+      "main": [
+        [
+          {
+            "node": "Compute non-responders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log no response": {
+      "main": [
+        [
+          {
+            "node": "Prepare disable buttons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare disable buttons": {
+      "main": [
+        [
+          {
+            "node": "Disable no-response buttons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a810fb08-c866-403d-87f1-bd0e0acc5790",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e3c2133e5ec6c4c547f05c116f994d90bc60b093ba70afd416362c668c3d91e1"
+  },
+  "id": "7idu2pc2juL0f0YC",
+  "tags": []
+}

@@ -1,0 +1,86 @@
+{
+  "name": "1_Application_acceptance",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const input = $input.item.json.body;\n\n// Извлекаем поля с учётом реальных названий из формы\nconst rowId = input.Timestamp ? new Date(input.Timestamp).getTime() : Date.now();\nconst budget = parseInt(input['Бюджет']) || 0;\n\nreturn {\n  rowId: rowId,\n  timestamp: input.Timestamp,\n  service: input['Услуга'],\n  datetime: input['Дата и время услуги'],\n  budget: budget,\n  clientCity: input['Город'],\n  clientName: input['Имя клиента'],\n  clientContact: input['Контакты клиента']\n};"
+      },
+      "id": "94038ebb-14ac-411e-8ddb-ef1881ebc8e6",
+      "name": "Function Item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "7idu2pc2juL0f0YC",
+        "mode": "each",
+        "options": {}
+      },
+      "id": "94bc21dd-8ab4-43dc-8ea1-465c0166dde3",
+      "name": "Execute Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "**********************************",
+        "options": {}
+      },
+      "id": "d422338f-367c-4016-9c18-68105b2ca0dd",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        840,
+        440
+      ],
+      "webhookId": "********************************"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Function Item": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Function Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d2215d48-02b4-41ee-8af8-a1815229834f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e3c2133e5ec6c4c547f05c116f994d90bc60b093ba70afd416362c668c3d91e1"
+  },
+  "id": "6NEDR21vdmtolvhO",
+  "tags": []
+}

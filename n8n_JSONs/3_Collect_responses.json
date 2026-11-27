@@ -1,0 +1,1253 @@
+{
+  "name": "3_Collect_responses",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "949fcb2d-8ce6-4986-a22a-7d3b1db856fb",
+      "name": "On master response",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        1080
+      ],
+      "webhookId": "cc9a853c-c6a0-4eeb-8da3-5083f743c502",
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $input.item.json.callback_query.data; // формат: can:{rowId}:{telegramId} или cannot:{rowId}:{telegramId}\nconst parts = data.split(':');\nconst action = parts[0]; // 'can' или 'cannot'\nconst rowId = parts[1];\nconst telegramId = parts[2];\nconst callbackQueryId = $input.item.json.callback_query.id;\nconst messageId = $input.item.json.callback_query.message.message_id;\n\nreturn {\n  json: {\n    action: action,\n    chatId: $input.item.json.callback_query.message.chat.id,\n    rowId: rowId,\n    telegramId: telegramId,\n    callbackQueryId: callbackQueryId,\n    messageId: messageId,\n    response: action === 'can' ? 'Подтвердить' : 'Отказать'\n  }\n};"
+      },
+      "id": "045871d6-5d2d-4c35-b7fe-f83d726ef4c8",
+      "name": "Parse callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "secret",
+              "value": "=***********************"
+            },
+            {
+              "name": "action",
+              "value": "=count_responded"
+            },
+            {
+              "name": "rowId",
+              "value": "={{ $('Parse callback').item.json.rowId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ec67cfc1-d340-494e-bd16-f0ebc62278da",
+      "name": "Count confirmed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2980,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "secret",
+              "value": "=***********************"
+            },
+            {
+              "name": "action",
+              "value": "=get_resume_url"
+            },
+            {
+              "name": "rowId",
+              "value": "={{ $('Parse callback').item.json.rowId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ee7df99c-74bd-43ce-8a20-5e26030f81c7",
+      "name": "Get resume URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3440,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "e35d80ad-e3da-4336-96a0-3a998f3f32c3",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": "={{ $json.sentCount }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0ef012fc-a4af-4a6a-abe3-b211a1fdd1ff",
+      "name": "If: enough confirmed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3180,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "secret",
+              "value": "=***********************"
+            },
+            {
+              "name": "action",
+              "value": "=check_and_log_response"
+            },
+            {
+              "name": "rowId",
+              "value": "={{ $('Parse callback').item.json.rowId }}"
+            },
+            {
+              "name": "telegramId",
+              "value": "={{ $('Parse callback').item.json.telegramId }}"
+            },
+            {
+              "name": "stage",
+              "value": "=первичный опрос"
+            },
+            {
+              "name": "response",
+              "value": "={{ $('Parse callback').item.json.response }}"
+            },
+            {
+              "name": "responseTimeSec"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2ae34619-5cd7-436d-b68a-43328ad72153",
+      "name": "Check and log response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Parse callback').item.json.callbackQueryId }}",
+        "additionalFields": {
+          "text": "Принято"
+        }
+      },
+      "id": "53a508f7-01b9-4936-b18c-3117d5b3800a",
+      "name": "Ack callback",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2440,
+        860
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Parse callback').item.json.callbackQueryId }}",
+        "additionalFields": {
+          "show_alert": true,
+          "text": "Вы уже ответили на эту заявку"
+        }
+      },
+      "id": "4366dbfd-ff03-4072-b709-70db2e7cfec8",
+      "name": "Alert already responded",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2440,
+        660
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "05cacea3-01fe-4ee5-b37d-60caa5f861e4",
+              "leftValue": "={{ $json.alreadyResponded }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a020450f-1d5e-4fbe-9596-3abf73e201f0",
+      "name": "If: already responded",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c88bba7e-e908-4e31-b0d7-a77706e92bdc",
+              "leftValue": "={{ $('Parse callback').item.json.action }}",
+              "rightValue": "can",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e369e9cf-5a72-4566-ad32-5f341c97817e",
+      "name": "If: confirmed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2720,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "editMessageText",
+        "chatId": "={{ $('Parse callback').item.json.telegramId }}",
+        "messageId": "={{ $('Parse callback').item.json.messageId }}",
+        "text": "={{ $('Parse callback').item.json.action === 'can' ? 'Вы подтвердили заявку №' + $('Parse callback').item.json.rowId : 'Вы отказали в заявке №' + $('Parse callback').item.json.rowId }}",
+        "additionalFields": {}
+      },
+      "id": "36d4a903-a80e-4420-bb43-59a041e9992f",
+      "name": "Edit master message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2400,
+        240
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.resumeUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"resumed\": true,\n  \"rowId\": {{ $('Parse callback').item.json.rowId }}\n}",
+        "options": {}
+      },
+      "id": "9830391e-55d9-4226-85d1-96583000c702",
+      "name": "Trigger resume",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3680,
+        120
+      ],
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "66f702ef-3f33-4d71-8871-3a52df0bbee3",
+              "leftValue": "={{ $json.alreadyResponded }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cd7ab1b9-bf37-48a7-b9da-2e6d2e2ede90",
+      "name": "If: not already responded",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c76a01a3-195b-448f-8d96-0ebba3e9f532",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "pick",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cdae2b42-958b-4561-9f52-45ea962895c6",
+      "name": "If: manager action",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Parse callback').item.json.callbackQueryId }}",
+        "additionalFields": {}
+      },
+      "id": "f4f10612-f81b-495d-b936-3e8f17da7e9e",
+      "name": "Ack pick callback",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3160,
+        960
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Parse callback').item.json.callbackQueryId }}",
+        "additionalFields": {}
+      },
+      "id": "a9e01183-39fc-42ac-9ae1-8217f7557c39",
+      "name": "Ack none callback",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3380,
+        1360
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***********************\",\n  \"action\": \"set_manual_mode\",\n  \"rowId\": \"{{ $json.rowId }}\"\n}",
+        "options": {}
+      },
+      "id": "2ad6309a-0c97-4100-bd24-c6e00882d7ec",
+      "name": "Set manual mode",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2720,
+        1260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***********************\",\n  \"action\": \"log_manager_choice\",\n  \"rowId\": \"{{ $('Parse callback').item.json.rowId }}\",\n  \"choice\": \"{{ $('Parse callback').item.json.telegramId }}\"\n}",
+        "options": {}
+      },
+      "id": "c99d3714-9e3f-4382-8b93-9c01d0e823c6",
+      "name": "Log manager choice (pick)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3160,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***********************\",\n  \"action\": \"log_manager_choice\",\n  \"rowId\": \"{{ $('Parse callback').item.json.rowId }}\",\n  \"choice\": \"none\"\n}",
+        "options": {}
+      },
+      "id": "d1c5b231-d18a-48f9-82cd-12a14694f22b",
+      "name": "Log manager choice (none)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2920,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***********************\",\n  \"action\": \"set_chosen_master\",\n  \"rowId\": \"{{ $json.rowId }}\",\n  \"telegramId\": \"{{ $json.telegramId }}\"\n}",
+        "options": {}
+      },
+      "id": "3e841901-39ff-4c09-955d-fd37a198649b",
+      "name": "Set chosen master",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2720,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Parse callback').item.json.callbackQueryId }}",
+        "additionalFields": {
+          "text": "Мастер уже выбран по этой заявке"
+        }
+      },
+      "id": "2cdb3510-b526-42ae-b014-46cdb2d1aecc",
+      "name": "Alert already chosen",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3160,
+        800
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "editMessageText",
+        "chatId": "={{ $('Parse callback').item.json.chatId }}",
+        "messageId": "={{ $('Parse callback').item.json.messageId }}",
+        "text": "={{ $('Build client message').item.json.text }}",
+        "additionalFields": {}
+      },
+      "id": "fa86cb91-06b4-4be5-86b3-94fd81974d86",
+      "name": "Edit manager message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4540,
+        1120
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "editMessageText",
+        "chatId": "={{ $('Parse callback').item.json.chatId }}",
+        "messageId": "={{ $('Parse callback').item.json.messageId }}",
+        "text": "={{ 'По заявке №' + $('Parse callback').item.json.rowId + ' выбор не сделан. Переведено в ручной режим.' }}",
+        "additionalFields": {}
+      },
+      "id": "7a1dc9af-7e35-4801-9662-099090dd0ce5",
+      "name": "Edit manager message (none)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3140,
+        1360
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "***********************",
+          "name": "@***********************"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "29ed270a-d1c2-4468-9512-af248fab774d",
+              "leftValue": "={{ $json.alreadyChosen }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a6c38d09-0e10-40b2-9cd3-2d9419de5039",
+      "name": "If: already chosen",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2900,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ['can','cannot'].includes($('Parse callback').item.json.action) }}",
+                    "rightValue": "can",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "can\\cannot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "c0585c0f-874a-4d78-9982-870af56e863b",
+                    "leftValue": "={{ ['pick','none'].includes($('Parse callback').item.json.action) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pick\\none"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "05c6f3b2-e636-4c57-86f4-20493c4f9cb6",
+      "name": "Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        1640,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***********************\",\n  \"action\": \"get_shortlist\",\n  \"rowId\": \"{{ $('Parse callback').item.json.rowId }}\"\n}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "75456d77-a814-41a0-96f4-f6ef5a7befc6",
+      "name": "Get shortlist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3400,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***********************\",\n  \"action\": \"get_request_by_row_id\",\n  \"rowId\": \"{{ $('Parse callback').item.json.rowId }}\"\n}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "0cc7d3b6-9004-435d-bb2c-bde2ca003287",
+      "name": "Get request data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3640,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\n\n// 200 — успех (новый или idempotent replay)\nif (response.ok && response.orderUrl) {\n  return [{ json: { orderUrl: response.orderUrl, orderId: response.orderId } }];\n}\n\n// 409 active_order_exists — берём orderUrl из тела ошибки\nif (response.code === 'active_order_exists' && response.orderUrl) {\n  return [{ json: { orderUrl: response.orderUrl, orderId: response.orderId } }];\n}\n\n// Любая другая ошибка — передаём пустую ссылку, менеджер увидит в тексте\nreturn [{ json: { orderUrl: '', orderId: '' } }];"
+      },
+      "id": "61c72692-8430-4437-9222-4d47a753646f",
+      "name": "Extract order URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const shortlist = $('Get shortlist').item.json.shortlist || [];\nconst req = $('Get request data').item.json;\nconst telegramId = $('Parse callback').item.json.telegramId.toString();\n\nconst master = shortlist.find(m => m['Telegram ID'].toString() === telegramId);\n\nconst name        = master ? (master['ФИО'] || '—') : '—';\nconst photo       = master ? (master['Фото'] || '—') : '—';\nconst practiceUrl = master ? (master['practiceUrl'] || '—') : '—';\nconst price       = master ? (master['Цена'] ? master['Цена'] + '₽' : '—') : '—';\n\nconst rowId         = $('Parse callback').item.json.rowId;\nconst clientCity    = req.clientCity    || '—';\nconst rawDt = req.datetime || '';\nlet datetime = '—';\nif (rawDt) {\n  const d = new Date(rawDt);\n  datetime = isNaN(d.getTime())\n    ? rawDt\n    : d.toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });\n}\nconst service       = req.service       || '—';\nconst clientName    = req.clientName    || '—';\nconst clientContact = req.clientContact || '—';\n\nconst orderUrl = $('Extract order URL').item.json.orderUrl;\nconst dealLine = orderUrl\n  ? `Ссылка на сделку: ${orderUrl}`\n  : `⚠️ Сделка не создана автоматически — внести вручную на сайте`;\n\nconst text = `По заявке №${rowId}\nГород: ${clientCity}\nВремя: ${datetime}\nУслуга: ${service}\nКлиент: ${clientName}\nКонтакт клиента: ${clientContact}\nМастер: ${name}\nФото: ${photo}\nПрактика: ${practiceUrl}\nЦена: ${price}\n${dealLine}\n\nПосле подтверждения записи необходимо отметить в таблице: https://clck.ru/3V2mJE — после этого мастеру придёт сообщение с контактами клиента.`;\n\nreturn [{ json: { text } }];"
+      },
+      "id": "75cfbf1d-b025-4217-b5b5-59da6002f7a4",
+      "name": "Build client message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4320,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***********************\",\n  \"action\": \"save_order_url\",\n  \"rowId\": \"{{ $('Parse callback').item.json.rowId }}\",\n  \"orderUrl\": \"{{ $('Extract order URL').item.json.orderUrl }}\"\n}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "62443d5a-9c00-4c69-983f-eb88ab8da68d",
+      "name": "Save order URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4760,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://artlove.guru/api/v1/partner/orders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"practiceId\": \"{{ $('Get shortlist').item.json.shortlist.find(m => m['Telegram ID'].toString() === $('Parse callback').item.json.telegramId.toString())?.practiceId || '' }}\",\n  \"clientName\": \"={{ $('Get request data').item.json.clientName }}\",\n  \"phone\": \"={{ $('Get request data').item.json.clientContact }}\",\n  \"telegramUsername\": \"{{ $('Get request data').item.json.telegramNick }}\",\n  \"note\": \"{{ $('Get request data').item.json.service + ', ' + $('Get request data').item.json.clientCity + ', ' + $('Get request data').item.json.datetime }}\",\n  \"partnerExternalId\": \"{{ $('Parse callback').item.json.rowId }}\",\n  \"createClientIfMissing\": true\n}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "833b9023-efc2-4bc9-913a-3c0559a8fed2",
+      "name": "Create order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3860,
+        1120
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "l3R6zEaKwRcZX90o",
+          "name": "ArtLove Partner API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "14405535-68ef-4c75-9841-9dfc30d13719",
+              "leftValue": "={{ $('Extract order URL').item.json.orderUrl }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "38f96c70-db5f-45a9-8521-2e6146f6bc3d",
+      "name": "If: orderUrl exists",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4980,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot************:***********************************/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{ $('Parse callback').item.json.telegramId }}\",\n  \"text\": \"🔔 По заявке №{{ $('Parse callback').item.json.rowId }} выбрана ваша кандидатура!\\n\\nПодтвердите сделку на сайте в течение 4 часов:\\n{{ $('Extract order URL').item.json.orderUrl }}\"\n}",
+        "options": {}
+      },
+      "id": "9f806934-9a18-4b25-a4e4-c0734b743337",
+      "name": "Notify master",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5240,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://script.google.com/macros/s/*********************************************************************************/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"secret\": \"***********************\",\n  \"action\": \"update_status\",\n  \"rowId\": \"{{ $('Parse callback').item.json.rowId }}\",\n  \"status\": \"Ожидает подтверждения\"\n}",
+        "options": {}
+      },
+      "id": "2483f0c3-05f1-42f3-a27e-f9684e67284e",
+      "name": "Wait accept request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5420,
+        1000
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On master response": {
+      "main": [
+        [
+          {
+            "node": "Parse callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count confirmed": {
+      "main": [
+        [
+          {
+            "node": "If: enough confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get resume URL": {
+      "main": [
+        [
+          {
+            "node": "Trigger resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: enough confirmed": {
+      "main": [
+        [
+          {
+            "node": "Get resume URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check and log response": {
+      "main": [
+        [
+          {
+            "node": "Edit master message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If: already responded",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If: not already responded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse callback": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: already responded": {
+      "main": [
+        [
+          {
+            "node": "Alert already responded",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ack callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: confirmed": {
+      "main": [
+        [
+          {
+            "node": "Count confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Count confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: not already responded": {
+      "main": [
+        [
+          {
+            "node": "If: confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: manager action": {
+      "main": [
+        [
+          {
+            "node": "Set chosen master",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set manual mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set manual mode": {
+      "main": [
+        [
+          {
+            "node": "Log manager choice (none)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log manager choice (pick)": {
+      "main": [
+        [
+          {
+            "node": "Get shortlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log manager choice (none)": {
+      "main": [
+        [
+          {
+            "node": "Edit manager message (none)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set chosen master": {
+      "main": [
+        [
+          {
+            "node": "If: already chosen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit manager message (none)": {
+      "main": [
+        [
+          {
+            "node": "Ack none callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: already chosen": {
+      "main": [
+        [
+          {
+            "node": "Alert already chosen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ack pick callback",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log manager choice (pick)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Check and log response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If: manager action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get shortlist": {
+      "main": [
+        [
+          {
+            "node": "Get request data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get request data": {
+      "main": [
+        [
+          {
+            "node": "Create order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract order URL": {
+      "main": [
+        [
+          {
+            "node": "Build client message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build client message": {
+      "main": [
+        [
+          {
+            "node": "Edit manager message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit manager message": {
+      "main": [
+        [
+          {
+            "node": "Save order URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create order": {
+      "main": [
+        [
+          {
+            "node": "Extract order URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save order URL": {
+      "main": [
+        [
+          {
+            "node": "If: orderUrl exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: orderUrl exists": {
+      "main": [
+        [
+          {
+            "node": "Notify master",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify master": {
+      "main": [
+        [
+          {
+            "node": "Wait accept request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "9fe0cb47-e45e-45e4-b791-230cef2aa1d3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e3c2133e5ec6c4c547f05c116f994d90bc60b093ba70afd416362c668c3d91e1"
+  },
+  "id": "h0WFK0chQKJjrSE5",
+  "tags": []
+}
